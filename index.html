@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Health & Wellness AI App</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: {
+                        'primary': '#819d7c',
+                        'secondary': '#aac3a6',
+                        'ai-bubble': '#c4cab7',
+                        'bg-light': '#dee6dc',
+                        'user-bubble': '#aac3a6',
+                        'link': '#4a7844',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        #chat-window::-webkit-scrollbar, #home-view::-webkit-scrollbar { width: 6px; }
+        #chat-window::-webkit-scrollbar-thumb, #home-view::-webkit-scrollbar-thumb { background-color: #a3a3a3; border-radius: 3px; }
+        .chat-bubble p { margin-bottom: 0.5rem; }
+        .chat-bubble ul { margin-left: 1.5rem; margin-bottom: 0.5rem; list-style-type: disc; }
+        .article-card { cursor: pointer; }
+    </style>
+</head>
+<body class="bg-bg-light font-sans min-h-screen flex items-center justify-center p-0 sm:p-6">
+
+    <div class="w-full max-w-2xl bg-white rounded-xl shadow-2xl flex flex-col h-[100vh] sm:h-[90vh]">
+        <header class="p-5 border-b border-gray-200 bg-primary rounded-t-xl flex justify-between items-center">
+            <div>
+                <h1 class="text-xl font-bold text-white">Health AI Assistant</h1>
+                <p class="text-xs text-gray-100">Educational resource (Non-diagnostic)</p>
+            </div>
+            <button id="summary-btn" onclick="generateAndDownloadSummary()" class="bg-white/20 hover:bg-white/30 text-white p-2 rounded-lg text-xs flex items-center gap-2 transition disabled:opacity-50 disabled:cursor-not-allowed">
+                <i class="fas fa-file-download"></i> <span id="summary-btn-text">Save AI Summary</span>
+            </button>
+        </header>
+
+        <div id="app-content" class="flex-grow overflow-y-hidden relative bg-bg-light">
+            <!-- Home View -->
+            <section id="home-view" class="h-full p-4 overflow-y-auto">
+                <div id="daily-myth-buster" class="mb-6"></div>
+
+                <h2 class="text-lg font-bold text-primary mb-4 flex items-center">
+                    <i class="fas fa-notes-medical mr-2"></i> Prepare for a Doctor Visit
+                </h2>
+                <div class="article-card bg-white p-4 mb-6 rounded-lg shadow-md border-l-4 border-orange-400"
+                     onclick="handleArticleClick('Help me organize my symptoms and questions so I can talk to a doctor or nurse about how I am feeling.')">
+                    <p class="text-sm font-semibold text-gray-800">Feeling unwell?</p>
+                    <p class="text-xs text-gray-600 mt-1">Don't guess—prepare. Click here to organize your thoughts and symptoms to share with a professional.</p>
+                </div>
+
+                <h2 class="text-lg font-bold text-primary mb-4 border-b pb-2">Trusted Articles</h2>
+                <div class="article-card bg-white p-4 mb-4 rounded-lg shadow-md" onclick="handleArticleClick('Summarize boosting study focus with 8-10 hours of sleep for teens')">
+                    <h3 class="text-sm font-bold text-gray-800">Boosting Your Study Focus with Sleep</h3>
+                    <span class="text-link text-xs font-medium">Read Summary...</span>
+                </div>
+                <div class="article-card bg-white p-4 mb-4 rounded-lg shadow-md" onclick="handleArticleClick('Summarize quick, healthy lunch ideas for school for teens')">
+                    <h3 class="text-sm font-bold text-gray-800">Quick, Healthy Lunch Ideas for School</h3>
+                    <span class="text-link text-xs font-medium">Read Summary...</span>
+                </div>
+            </section>
+
+            <!-- Chat View -->
+            <section id="chat-view" class="h-full flex flex-col hidden">
+                <div id="chat-window" class="flex-grow p-4 space-y-4 overflow-y-auto bg-bg-light">
+                    <div class="flex justify-start">
+                        <div class="chat-bubble max-w-xs p-3 rounded-xl bg-ai-bubble shadow-md text-sm">
+                            Hello! I am here to provide health information and help you prepare for medical appointments. I cannot provide diagnoses or treatment plans. What's on your mind?
+                        </div>
+                    </div>
+                </div>
+                <div id="loading-indicator" class="hidden p-3 text-center text-sm text-primary font-medium">
+                    <i class="fas fa-spinner animate-spin mr-2"></i> AI is looking up sources...
+                </div>
+                <div class="p-4 border-t bg-white">
+                    <div class="flex space-x-3">
+                        <input type="text" id="user-input" placeholder="Ask a health question..." class="flex-grow p-3 border rounded-xl text-sm" onkeypress="if(event.key === 'Enter') handleAIChatSubmit()">
+                        <button id="send-button" class="px-4 py-3 bg-primary text-white rounded-xl" onclick="handleAIChatSubmit()">
+                            <i class="fas fa-paper-plane"></i>
+                        </button>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <nav class="p-2 border-t bg-white flex justify-around rounded-b-xl">
+            <button id="home-nav" class="flex flex-col items-center p-2 text-primary" onclick="renderView('home')">
+                <i class="fas fa-home"></i><span class="text-[10px] mt-1">Home</span>
+            </button>
+            <button id="chat-nav" class="flex flex-col items-center p-2 text-gray-500" onclick="renderView('chat')">
+                <i class="fas fa-comment-dots"></i><span class="text-[10px] mt-1">Ask AI</span>
+            </button>
+        </nav>
+    </div>
+
+    <script>
+        const chatWindow = document.getElementById('chat-window');
+        const userInput = document.getElementById('user-input');
+        const sendButton = document.getElementById('send-button');
+        const loadingIndicator = document.getElementById('loading-indicator');
+        const summaryBtn = document.getElementById('summary-btn');
+        const summaryBtnText = document.getElementById('summary-btn-text');
+        
+        const apiKey = "AIzaSyAF_RyauSSIX9_F9Mpmyszi5R4rKAhBOBs"; 
+        const model = 'gemini-2.5-flash-preview-09-2025'; 
+        
+        let chatHistory = [];
+
+        function renderView(view) {
+            document.getElementById('home-view').classList.toggle('hidden', view !== 'home');
+            document.getElementById('chat-view').classList.toggle('hidden', view !== 'chat');
+            document.getElementById('home-nav').className = view === 'home' ? 'flex flex-col items-center p-2 text-primary' : 'flex flex-col items-center p-2 text-gray-500';
+            document.getElementById('chat-nav').className = view === 'chat' ? 'flex flex-col items-center p-2 text-primary' : 'flex flex-col items-center p-2 text-gray-500';
+        }
+
+        async function handleAIChatSubmit() {
+            const query = userInput.value.trim();
+            if (!query) return;
+            userInput.value = '';
+            await processQuery(query);
+        }
+
+        async function handleArticleClick(query) {
+            renderView('chat');
+            await processQuery(query);
+        }
+
+        async function processQuery(userQuery) {
+            addMessage(userQuery, 'user');
+            sendButton.disabled = true;
+            loadingIndicator.classList.remove('hidden');
+
+            const payload = {
+                contents: [{ 
+                    parts: [{ text: userQuery }] 
+                }],
+                systemInstruction: {
+                    parts: [{ text: "You are a friendly Health Assistant for teens (under 18). Provide safe, age-appropriate information. NEVER provide medical diagnoses or treatment advice. If symptoms are mentioned, help the user organize them into a clear list for a professional. Always include a section clearly labeled 'KEY TAKEAWAY:' at the end of your response for the summary generator." }]
+                },
+                tools: [{ "google_search": {} }]
+            };
+
+            const fetchWithRetry = async (retries = 5, backoff = 1000) => {
+                try {
+                    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+
+                    const data = await response.json();
+                    const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+                    
+                    if (!text) throw new Error("Empty response from AI");
+
+                    const sources = data.candidates?.[0]?.groundingMetadata?.groundingAttributions?.map(a => ({ 
+                        uri: a.web?.uri, 
+                        title: a.web?.title 
+                    })) || [];
+                    
+                    addMessage(text, 'ai', sources);
+                } catch (error) {
+                    if (retries > 0) {
+                        await new Promise(resolve => setTimeout(resolve, backoff));
+                        return fetchWithRetry(retries - 1, backoff * 2);
+                    } else {
+                        addMessage("I'm sorry, I'm having trouble connecting to my knowledge base right now. Please try your message again.", 'ai');
+                    }
+                } finally {
+                    loadingIndicator.classList.add('hidden');
+                    sendButton.disabled = false;
+                }
+            };
+
+            await fetchWithRetry();
+        }
+
+        function addMessage(text, sender, sources = []) {
+            chatHistory.push({ sender, text });
+            const div = document.createElement('div');
+            div.className = sender === 'user' ? 'flex justify-end' : 'flex justify-start';
+            let content = `<div class="chat-bubble max-w-xs p-3 rounded-xl shadow-md text-sm ${sender === 'user' ? 'bg-user-bubble' : 'bg-ai-bubble'}">`;
+            
+            let formattedText = text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>');
+            content += formattedText;
+            
+            if (sources.length > 0) {
+                const uniqueSources = [...new Map(sources.map(item => [item.title, item])).values()];
+                content += `<div class="mt-2 pt-2 border-t border-black/10 text-[10px]"><strong>Sources:</strong> ${uniqueSources.map(s => s.title || 'Web').join(', ')}</div>`;
+            }
+            content += `</div>`;
+            div.innerHTML = content;
+            chatWindow.appendChild(div);
+            chatWindow.scrollTop = chatWindow.scrollHeight;
+        }
+
+        /**
+         * IMPLEMENTATION OF OPTION 2: AI-POWERED SUMMARY
+         * Sends chat history to AI to generate a professional summary.
+         */
+        async function generateAndDownloadSummary() {
+            if (chatHistory.length === 0) {
+                alert("No conversation to summarize yet! Ask me a question first.");
+                return;
+            }
+
+            // Update UI
+            summaryBtn.disabled = true;
+            summaryBtnText.innerText = "Generating...";
+            
+            // Format chat history for the AI prompt
+            let historyText = chatHistory.map(msg => `${msg.sender.toUpperCase()}: ${msg.text}`).join("\n\n");
+
+            const prompt = `
+                I am a teenager preparing to speak with a doctor or school nurse. 
+                Please read the following chat log and summarize it into a professional, organized report.
+                
+                Format the summary with these sections:
+                1. PRIMARY CONCERNS: (List what topics were asked about)
+                2. SYMPTOMS/DETAILS: (If mentioned, list specific feelings or durations. If none, say "None mentioned")
+                3. AI ADVICE GIVEN: (Briefly summarize the educational tips provided)
+                4. QUESTIONS FOR DOCTOR: (Suggest 2-3 questions I should ask my doctor based on this chat)
+                
+                Here is the chat log:
+                ${historyText}
+            `;
+
+            const payload = {
+                contents: [{ parts: [{ text: prompt }] }]
+            };
+
+            try {
+                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) throw new Error("Failed to generate summary");
+
+                const data = await response.json();
+                const summaryText = data.candidates?.[0]?.content?.parts?.[0]?.text || "Could not generate summary.";
+
+                // Create and download file
+                const content = "--- AI HEALTH CHAT SUMMARY ---\n" +
+                                "Date: " + new Date().toLocaleString() + "\n" +
+                                "NOTE: For educational/preparation purposes only. Not a medical diagnosis.\n\n" +
+                                summaryText + 
+                                "\n\n----------------------------------\n" + 
+                                "Generated by Health & Wellness AI App";
+
+                const blob = new Blob([content], { type: 'text/plain' });
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = "Doctor_Visit_Prep_Summary.txt";
+                a.click();
+                window.URL.revokeObjectURL(url);
+
+            } catch (error) {
+                console.error(error);
+                alert("Sorry, I couldn't generate the summary right now. Please try again.");
+            } finally {
+                summaryBtn.disabled = false;
+                summaryBtnText.innerText = "Save AI Summary";
+            }
+        }
+
+        const myths = [
+            { myth: "Myth: You only need 5 hours of sleep.", fact: "Teens need 8-10 hours for brain development.", q: "How much sleep do teens need and why?" },
+            { myth: "Myth: Cracking knuckles causes arthritis.", fact: "It's just gas bubbles bursting.", q: "Does cracking knuckles cause arthritis?" },
+            { myth: "Myth: Fruit juice is just as healthy as whole fruit.", fact: "Whole fruit has fiber that juice often lacks.", q: "Benefits of whole fruit vs juice for teens" }
+        ];
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const m = myths[Math.floor(Math.random() * myths.length)];
+            const buster = document.getElementById('daily-myth-buster');
+            if (buster) {
+                buster.innerHTML = `<div class="p-4 bg-primary/10 border-2 border-primary rounded-lg article-card" onclick="handleArticleClick('${m.q}')"><h3 class="font-bold text-primary">Daily Myth Buster</h3><p class="text-xs text-gray-800">${m.myth}</p><p class="text-[10px] text-gray-600 mt-1">${m.fact}</p></div>`;
+            }
+        });
+    </script>
+</body>
+</html>
